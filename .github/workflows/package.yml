@@ -12,8 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Create project archive
         run: |
-          zip -r bot-vendas-discord-pro.zip . \
-            -x '.git/*' 'node_modules/*' '.env' 'bot-vendas-discord-pro.zip'
+          zip -r bot-vendas-discord-pro.zip src migrations scripts tests docs .github index.js package.json README.md .env.example railway.json .gitignore
       - uses: actions/upload-artifact@v4
         with:
           name: bot-vendas-discord-pro
