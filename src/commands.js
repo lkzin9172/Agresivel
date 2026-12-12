@@ -1,39 +1,34 @@
-import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits } from 'discord.js';
-import { redeemKey, createKeys } from './licenses.js';
-export const commands = [
-  new SlashCommandBuilder().setName('resgatar-key').setDescription('Ative sua licenca.'),
-  new SlashCommandBuilder().setName('dono').setDescription('Painel exclusivo do proprietario.')
-];
-export async function handleCommand(interaction) {
-  if (interaction.commandName === 'resgatar-key') {
-    const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('license:redeem').setLabel('Resgatar KEY').setStyle(ButtonStyle.Success));
-    return interaction.reply({ ephemeral: true, embeds: [new EmbedBuilder().setColor(0x5865F2).setTitle('🔑 Ativacao de licenca').setDescription('Clique abaixo para informar sua chave de acesso.')], components: [row] });
-  }
-  if (interaction.commandName === 'dono') {
-    if (interaction.user.id !== process.env.OWNER_DISCORD_ID) return interaction.reply({ content: 'Este comando nao pode ser utilizado. Apenas o proprietario oficial possui autorizacao.', ephemeral: true });
-    const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('owner:generate').setLabel('Gerar KEY').setStyle(ButtonStyle.Success));
-    return interaction.reply({ ephemeral: true, embeds: [new EmbedBuilder().setColor(0xD4AF37).setTitle('Painel do proprietario').setDescription('Gerenciamento inicial de licencas.')], components: [row] });
-  }
+import {SlashCommandBuilder,EmbedBuilder,ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,StringSelectMenuBuilder} from 'discord.js';
+import {redeemKey,createKeys,licenseStats} from './licenses.js';
+import {createProduct,listProducts,createOrder} from './store.js';
+import {suggestStoreConfig} from './ai.js';
+import {isOwner} from './security.js';
+const cmd=(name,description)=>new SlashCommandBuilder().setName(name).setDescription(description);
+export const commands=[cmd('resgatar-key','Ative sua licença.'),cmd('dono','Painel exclusivo do proprietário.'),cmd('configurar','Ajuda de configuração da loja.'),cmd('painel','Publicar painel da loja.'),cmd('criar-produto','Criar produto.'),cmd('listar-produtos','Listar produtos.'),cmd('ia-loja','Criar prévia de loja com Gemini.')];
+const eph={ephemeral:true};
+const field=(id,label,style=TextInputStyle.Short,required=true,max=4000)=>new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
+export async function handleCommand(i){
+ switch(i.commandName){
+ case 'resgatar-key': return i.reply({...eph,embeds:[new EmbedBuilder().setColor(0x5865F2).setTitle('Ativação de licença').setDescription('Clique para informar sua chave.')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('license:redeem').setLabel('Resgatar KEY').setStyle(ButtonStyle.Success))]});
+ case 'dono': {if(!isOwner(i.user.id))return i.reply({...eph,content:'Apenas o proprietário oficial possui autorização.'});const s=await licenseStats();return i.reply({...eph,embeds:[new EmbedBuilder().setColor(0xD4AF37).setTitle('Painel do proprietário').addFields({name:'Disponíveis',value:String(s.available),inline:true},{name:'Resgatadas',value:String(s.redeemed),inline:true},{name:'Desativadas',value:String(s.disabled),inline:true},{name:'Licenças ativas',value:String(s.active),inline:true})],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('owner:key:86400').setLabel('KEY 1 dia').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('owner:key:2592000').setLabel('KEY 30 dias').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId('owner:key:-1').setLabel('Permanente').setStyle(ButtonStyle.Secondary))]});}
+ case 'criar-produto': {const m=new ModalBuilder().setCustomId('product:create').setTitle('Novo produto');m.addComponents(new ActionRowBuilder().addComponents(field('name','Nome do produto')),new ActionRowBuilder().addComponents(field('description','Descrição',TextInputStyle.Paragraph,false)),new ActionRowBuilder().addComponents(field('variant','Opção: nome | preço | estoque')));return i.showModal(m);}
+ case 'listar-produtos': {const p=await listProducts(i.guildId);const desc=p.length?p.map(x=>x.name+'\n'+x.variants.map(v=>v.name+': R$ '+(v.price_cents/100).toFixed(2)+' · estoque '+v.stock).join('\n')).join('\n\n'):'Nenhum produto cadastrado.';return i.reply({...eph,embeds:[new EmbedBuilder().setTitle('Produtos').setDescription(desc.slice(0,4000))]});}
+ case 'configurar': return i.reply({...eph,content:'Use /criar-produto para cadastrar e /painel para publicar a vitrine.'});
+ case 'painel': {const p=await listProducts(i.guildId);if(!p.length)return i.reply({...eph,content:'Cadastre um produto primeiro.'});const opts=p.slice(0,25).map(x=>({label:x.name.slice(0,100),value:String(x.id),description:(x.description||'Ver opções').slice(0,100)}));return i.reply({embeds:[new EmbedBuilder().setColor(0x5865F2).setTitle('Loja').setDescription('Selecione um produto.')],components:[new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('store:product').setPlaceholder('Escolher produto').addOptions(opts))]});}
+ case 'ia-loja': {const m=new ModalBuilder().setCustomId('ai:prompt').setTitle('Configurar loja com IA');m.addComponents(new ActionRowBuilder().addComponents(field('prompt','Descreva a loja (até 5000 caracteres)',TextInputStyle.Paragraph,true,5000)));return i.showModal(m);}
+ default:return i.reply({...eph,content:'Comando indisponível.'});
+ }
 }
-export async function handleButton(interaction) {
-  if (interaction.customId === 'license:redeem') {
-    const modal = new ModalBuilder().setCustomId('license:modal').setTitle('Resgatar licenca');
-    modal.addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('key').setLabel('Sua KEY').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(64)));
-    return interaction.showModal(modal);
-  }
-  if (interaction.customId === 'owner:generate') {
-    if (interaction.user.id !== process.env.OWNER_DISCORD_ID) return interaction.reply({ content: 'Acesso negado.', ephemeral: true });
-    const keys = await createKeys(interaction.user.id, 30 * 86400, 1);
-    return interaction.reply({ content: 'KEY gerada (30 dias):\n' + keys[0], ephemeral: true });
-  }
+export async function handleButton(i){
+ if(i.customId==='license:redeem'){const m=new ModalBuilder().setCustomId('license:modal').setTitle('Resgatar licença');m.addComponents(new ActionRowBuilder().addComponents(field('key','Sua KEY',TextInputStyle.Short,true,64)));return i.showModal(m);}
+ if(i.customId.startsWith('owner:key:')){if(!isOwner(i.user.id))return i.reply({...eph,content:'Acesso negado.'});const duration=Number(i.customId.split(':').at(-1));const keys=await createKeys(i.user.id,duration,1);return i.reply({...eph,content:'KEY gerada: '+keys[0]});}
 }
-export async function handleModal(interaction) {
-  if (interaction.customId !== 'license:modal') return;
-  try {
-    const result = await redeemKey(interaction.user.id, interaction.fields.getTextInputValue('key'));
-    return interaction.reply({ content: result.expiresAt ? 'Licenca ativada! Valida ate ' + result.expiresAt.toLocaleString('pt-BR') : 'Licenca permanente ativada!', ephemeral: true });
-  } catch (e) {
-    const messages = { KEY_INVALIDA_OU_INDISPONIVEL: 'KEY invalida, utilizada ou indisponivel.', USUARIO_JA_POSSUI_LICENCA: 'Sua conta ja possui uma licenca ativa.' };
-    return interaction.reply({ content: messages[e.message] || 'Nao foi possivel ativar a KEY.', ephemeral: true });
-  }
+export async function handleSelect(i){
+ if(i.customId==='store:product'){const p=(await listProducts(i.guildId)).find(x=>String(x.id)===i.values[0]);if(!p)return i.reply({...eph,content:'Produto indisponível.'});const opts=p.variants.filter(v=>v.stock>0).slice(0,25).map(v=>({label:v.name.slice(0,100),value:String(v.id),description:'R$ '+(v.price_cents/100).toFixed(2)+' · estoque '+v.stock}));if(!opts.length)return i.reply({...eph,content:'Sem estoque.'});return i.reply({...eph,content:p.name+' — '+p.description,components:[new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('store:variant').setPlaceholder('Escolha uma opção').addOptions(opts))]});}
+ if(i.customId==='store:variant'){const o=await createOrder(i.guildId,i.user.id,Number(i.values[0]));return i.reply({...eph,content:'Pedido #'+o.id+' criado e estoque reservado. Pagamento ainda não está integrado ao fluxo.'});}
+}
+export async function handleModal(i){
+ if(i.customId==='license:modal'){try{const r=await redeemKey(i.user.id,i.fields.getTextInputValue('key'));return i.reply({...eph,content:r.expiresAt?'Licença ativada até '+r.expiresAt.toLocaleString('pt-BR')+'.':'Licença permanente ativada.'});}catch(e){return i.reply({...eph,content:e.message==='KEY_INVALIDA_OU_INDISPONIVEL'?'KEY inválida, usada ou indisponível.':e.message==='USUARIO_JA_POSSUI_LICENCA'?'Você já possui licença ativa.':'Falha ao resgatar.'});}}
+ if(i.customId==='product:create'){const parts=i.fields.getTextInputValue('variant').split('|').map(x=>x.trim());const price=Number(parts[1]),stock=Number(parts[2]||0);if(!parts[0]||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0)return i.reply({...eph,content:'Formato: Nome | preço | estoque. Ex.: Premium | 19.90 | 5'});await createProduct(i.guildId,{name:i.fields.getTextInputValue('name'),description:i.fields.getTextInputValue('description'),variants:[{name:parts[0],price,stock}]});return i.reply({...eph,content:'Produto criado.'});}
+ if(i.customId==='ai:prompt'){try{const result=await suggestStoreConfig(i.fields.getTextInputValue('prompt'));return i.reply({...eph,content:'Prévia (nenhuma mudança aplicada):\n'+result.slice(0,1800)});}catch(e){return i.reply({...eph,content:'Gemini: '+e.message});}}
 }
