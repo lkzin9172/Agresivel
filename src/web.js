@@ -16,11 +16,11 @@ export function startWebhookServer(client){
    const expected=createHmac('sha256',secret).update(manifest).digest('hex');
    const a=Buffer.from(expected),b=Buffer.from(v1);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:'Invalid signature'});
    const payment=await fetchPayment(dataId);
-   if(payment.status==='approved'&&payment.external_reference){
+   if(payment.status==='approved'&&payment.external_reference&&payment.currency_id==='BRL'){
     const order=await getOrder(Number(payment.external_reference));
-    if(order&&Number(payment.transaction_amount)*100===Number(order.amount_cents)){
+    if(order&&Math.round(Number(payment.transaction_amount)*100)===Number(order.amount_cents)){
      const updated=await markOrderPaid(order.id,payment.id);
-     if(updated){const guild=await client.guilds.fetch(order.guild_id).catch(()=>null);const user=await client.users.fetch(order.buyer_id).catch(()=>null);if(user){await user.send('Pagamento confirmado! Pedido #'+order.id+' — '+(order.product_name||'produto')+'. Entrega: '+(order.delivery_content||'Entre em contato com o suporte.')).catch(()=>{});}if(guild)console.log('Pedido pago',order.id);}
+     if(updated){const user=await client.users.fetch(order.buyer_id).catch(()=>null);if(user){await user.send('Pagamento confirmado! Pedido #'+order.id+' — '+(order.product_name||'produto')+'. Entrega: '+(order.delivery_content||'Entre em contato com o suporte.')).catch(()=>{});}console.log('Pedido pago',order.id);}
     }
    }
    return res.sendStatus(200);
