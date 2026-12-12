@@ -5,6 +5,7 @@ import {hasActiveLicense} from './src/licenses.js';
 import {isOwner} from './src/security.js';
 import {commands,handleCommand,handleButton,handleSelect,handleModal} from './src/commands.js';
 import {startWebhookServer} from './src/web.js';
+import {releaseExpiredOrders} from './src/cleanup.js';
 if(!process.env.DISCORD_TOKEN) console.error('DISCORD_TOKEN ausente. Configure-o antes de iniciar.');
 else {
  const client=new Client({intents:[GatewayIntentBits.Guilds]});
@@ -13,7 +14,7 @@ else {
   try{
    if(i.isChatInputCommand()){
     if(i.commandName!=='resgatar-key'&&i.commandName!=='dono'&&!(await hasActiveLicense(i.user.id)))return i.reply({content:'🔒 Licença necessária. Use /resgatar-key.',ephemeral:true});
-    const adminCommands=['criar-produto','editar-estoque','excluir-produto','painel','configurar','configurar-suporte','configurar-categoria','configurar-cargo','anunciar'];
+    const adminCommands=['criar-produto','editar-estoque','excluir-produto','painel','configurar','configurar-suporte','configurar-categoria','configurar-cargo','anunciar','pedidos','vendas'];
     if(adminCommands.includes(i.commandName)&&!i.memberPermissions?.has('ManageGuild'))return i.reply({content:'É necessário ter Gerenciar servidor.',ephemeral:true});
     return await handleCommand(i);
    }
@@ -29,5 +30,6 @@ else {
  });
  client.login(process.env.DISCORD_TOKEN).catch(e=>{console.error('Falha no login Discord:',e.message);process.exitCode=1;});
  startWebhookServer(client);
+ if(pool)setInterval(()=>releaseExpiredOrders().then(n=>{if(n)console.log('Pedidos expirados liberados:',n);}).catch(console.error),60000);
 }
 process.on('SIGTERM',async()=>{if(pool)await pool.end();process.exit(0);});
