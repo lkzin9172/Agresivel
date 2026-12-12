@@ -1,7 +1,7 @@
 import { MercadoPagoConfig, Payment, Preference } from 'mercadopago';
 import { query } from './db.js';
 const client=()=>{if(!process.env.MERCADOPAGO_ACCESS_TOKEN)throw new Error('MERCADOPAGO_ACCESS_TOKEN não configurado.');return new MercadoPagoConfig({accessToken:process.env.MERCADOPAGO_ACCESS_TOKEN});};
-const webhookUrl=()=>process.env.PUBLIC_BASE_URL?process.env.PUBLIC_BASE_URL.replace(/\/$/,'')+'/webhooks/mercadopago':undefined;
+const webhookUrl=()=>{if(!process.env.PUBLIC_BASE_URL||!/^https:\/\//.test(process.env.PUBLIC_BASE_URL))throw new Error('Configure PUBLIC_BASE_URL com HTTPS público para receber confirmação.');return process.env.PUBLIC_BASE_URL.replace(/\/$/,'')+'/webhooks/mercadopago';};
 export async function createPix(order,email){
  if(!/^\S+@\S+\.\S+$/.test(String(email||'')))throw new Error('Informe um email válido para o pagamento.');
  const body={transaction_amount:Number(order.amount_cents)/100,description:'Pedido Discord #'+order.id,payment_method_id:'pix',external_reference:String(order.id),payer:{email},notification_url:webhookUrl()};
