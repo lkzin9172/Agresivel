@@ -1,38 +1,30 @@
 import 'dotenv/config';
-import { Client, GatewayIntentBits, Events } from 'discord.js';
-import { pool, query } from './src/db.js';
-import { hasActiveLicense } from './src/licenses.js';
-import { commands, handleCommand, handleButton, handleModal } from './src/commands.js';
-const required = ['DISCORD_TOKEN','OWNER_DISCORD_ID','DATABASE_URL'];
-const missing = required.filter(k => !process.env[k]);
-if (missing.length) {
-  console.error('Configuracao pendente:', missing.join(', '));
-  if (process.env.RAILWAY_ENVIRONMENT) process.exit(1);
+import {Client,GatewayIntentBits,Events} from 'discord.js';
+import {pool} from './src/db.js';
+import {hasActiveLicense} from './src/licenses.js';
+import {isOwner} from './src/security.js';
+import {commands,handleCommand,handleButton,handleSelect,handleModal} from './src/commands.js';
+if(!process.env.DISCORD_TOKEN){console.log('Aguardando DISCORD_TOKEN. Configure as variáveis privadas para conectar o bot.')}
+else{
+ const client=new Client({intents:[GatewayIntentBits.Guilds]});
+ client.once(Events.ClientReady,c=>console.log('Bot online: '+c.user.tag));
+ client.on(Events.InteractionCreate,async i=>{
+  try{
+   if(i.isChatInputCommand()){
+    if(i.commandName!=='resgatar-key'&&i.commandName!=='dono'&&!(await hasActiveLicense(i.user.id)))return i.reply({content:'🔒 Acesso não autorizado. Resgate uma KEY para utilizar o sistema.',ephemeral:true});
+    if(['criar-produto','painel','configurar'].includes(i.commandName)&&!i.memberPermissions?.has('ManageGuild'))return i.reply({content:'É necessário ter Gerenciar servidor.',ephemeral:true});
+    return await handleCommand(i);
+   }
+   if(i.isButton()||i.isStringSelectMenu()||i.isModalSubmit()){
+    const id=i.customId||'';
+    if(id.startsWith('owner:')&&!isOwner(i.user.id))return i.reply({content:'Acesso negado.',ephemeral:true});
+    if(!id.startsWith('license:')&&!id.startsWith('owner:')&&!(await hasActiveLicense(i.user.id)))return i.reply({content:'🔒 Sua licença não está ativa. Resgate uma KEY.',ephemeral:true});
+    if(i.isButton())return await handleButton(i);
+    if(i.isStringSelectMenu())return await handleSelect(i);
+    if(i.isModalSubmit())return await handleModal(i);
+   }
+  }catch(e){console.error(e);const p={content:'Erro ao processar. Verifique os logs.',ephemeral:true};if(i.deferred||i.replied)await i.followUp(p).catch(()=>{});else await i.reply(p).catch(()=>{})}
+ });
+ client.login(process.env.DISCORD_TOKEN);
 }
-if (!process.env.DISCORD_TOKEN) {
-  console.log('Projeto pronto para configuracao. Defina DISCORD_TOKEN para conectar o bot.');
-} else {
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-  client.once(Events.ClientReady, c => console.log('Bot conectado como ' + c.user.tag));
-  client.on(Events.InteractionCreate, async interaction => {
-    try {
-      if (interaction.isChatInputCommand()) {
-        if (interaction.commandName !== 'resgatar-key' && interaction.commandName !== 'dono') {
-          if (interaction.user.id !== process.env.OWNER_DISCORD_ID && !(await hasActiveLicense(interaction.user.id))) {
-            return interaction.reply({ content: '🔒 Acesso nao autorizado. Resgate uma KEY para utilizar este sistema.', ephemeral: true });
-          }
-        }
-        return await handleCommand(interaction);
-      }
-      if (interaction.isButton()) return await handleButton(interaction);
-      if (interaction.isModalSubmit()) return await handleModal(interaction);
-    } catch (error) {
-      console.error(error);
-      const payload = { content: 'Ocorreu um erro ao processar sua solicitacao.', ephemeral: true };
-      if (interaction.deferred || interaction.replied) await interaction.followUp(payload).catch(()=>{});
-      else await interaction.reply(payload).catch(()=>{});
-    }
-  });
-  client.login(process.env.DISCORD_TOKEN);
-}
-process.on('SIGTERM', async () => { if (pool) await pool.end(); process.exit(0); });
+process.on('SIGTERM',async()=>{if(pool)await pool.end();process.exit(0)});
