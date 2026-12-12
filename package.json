@@ -1,0 +1,20 @@
+{
+  "name": "bot-vendas-pro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bot de vendas Discord com licencas, PostgreSQL, pagamentos e IA.",
+  "scripts": {
+    "start": "node index.js",
+    "register": "node scripts/deploy-commands.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.3"
+  }
+}
