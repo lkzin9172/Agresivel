@@ -1,0 +1,2 @@
+import {GoogleGenerativeAI} from '@google/generative-ai';
+export async function suggestStoreConfig(prompt){if(!process.env.GEMINI_API_KEY)throw Error('GEMINI_API_KEY não configurada');if(prompt.length>5000)throw Error('Limite de 5.000 caracteres');const ai=new GoogleGenerativeAI(process.env.GEMINI_API_KEY);const model=ai.getGenerativeModel({model:process.env.GEMINI_MODEL||'gemini-2.0-flash'});const r=await model.generateContent('Gere uma proposta JSON de organização de loja Discord. Não execute ações. Descrição: '+prompt);return r.response.text();}
