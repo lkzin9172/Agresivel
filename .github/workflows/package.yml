@@ -1,0 +1,21 @@
+name: Package project ZIP
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create project archive
+        run: |
+          zip -r bot-vendas-discord-pro.zip . \
+            -x '.git/*' 'node_modules/*' '.env' '.env.*' '!/.env.example'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot-vendas-discord-pro
+          path: bot-vendas-discord-pro.zip
+          retention-days: 14

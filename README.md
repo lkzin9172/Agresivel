@@ -1,30 +1,53 @@
-# BOT DE VENDAS DISCORD PRO
+# Bot de Vendas Discord — projeto Node.js
 
-Projeto Node.js 20+, discord.js 14, PostgreSQL, Mercado Pago PIX/cartão e Gemini opcional. Preparado para deploy manual. **Nenhum deploy é feito por este repositório.**
+Projeto em Node.js 20+, discord.js 14, PostgreSQL, Mercado Pago e Gemini opcional. O deploy é manual: este repositório não publica nem inicia serviços em nuvem.
 
-## Pastas
-- `src/`: comandos Discord, banco, licenças, segurança, catálogo, pedidos, pagamentos, webhook, tickets, configurações e limpeza de pedidos.
-- `migrations/`: schema SQL versionado.
-- `scripts/`: migração e registro de slash commands.
-- `tests/`: testes unitários.
-- `.github/workflows/`: validação automatizada de sintaxe e testes.
-- `.env.example`: variáveis necessárias.
+## Estrutura
 
-## Deploy manual
-1. Node.js 20+ e PostgreSQL.
-2. Configure `DATABASE_URL`, `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `OWNER_DISCORD_ID`.
-3. Para PIX/cartão: configure `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`, `PAYMENT_PAYER_EMAIL` e `PUBLIC_BASE_URL` HTTPS.
-4. Para IA, configure `GEMINI_API_KEY` (opcional).
-5. Rode `npm install`, `npm run migrate`, `npm run register` e `npm start`.
+- `src/`: comandos, banco, licenças, catálogo, pedidos, pagamentos, webhook, tickets, configurações e limpeza.
+- `migrations/`: migrações SQL versionadas e aplicadas em ordem.
+- `scripts/`: migração do banco e registro dos comandos slash.
+- `tests/`: testes automatizados.
+- `.github/workflows/`: CI e empacotamento ZIP.
+- `.env.example`: modelo das variáveis; nunca coloque segredos no Git.
 
-## Funcionalidades
-- 22 slash commands, incluindo catálogo, gestão de produto/estoque, vendas, pedidos, licenças, suporte e configurações.
-- Licenças por usuário Discord, keys armazenadas em hash e painel de proprietário com geração de KEY de 1 minuto, 1 dia, 30 dias ou permanente, além de revogação.
-- Catálogo com variantes, estoque, entrega, reserva de estoque e liberação automática após expiração.
-- Checkout PIX e cartão via Mercado Pago. Webhook com assinatura HMAC, consulta à API e conferência do valor antes de marcar como pago.
-- Tickets privados com permissões por usuário e equipe.
-- Configuração de canal/categoria/cargo de suporte.
-- Health endpoint `GET /health`.
+## Requisitos
 
-## Observações de segurança
-Não comite tokens. O endpoint `POST /webhooks/mercadopago` deve ser configurado no painel do provedor e acessível por HTTPS. Homologue com credenciais de teste antes de receber pagamentos reais. Estornos não estão implementados. A entrega automática é por DM; se o usuário bloquear mensagens, será necessário atendimento manual. Testes automatizados não substituem homologação real com Discord, PostgreSQL e Mercado Pago.
+- Node.js 20 ou superior.
+- PostgreSQL acessível pelo serviço.
+- Aplicação Discord criada no Developer Portal, com bot adicionado ao servidor e permissões para gerenciar canais e enviar mensagens.
+- Credenciais Mercado Pago para pagamentos.
+- Chave Gemini apenas se for usar a sugestão de configuração por IA.
+
+## Configuração e deploy manual
+
+1. Baixe o ZIP ou clone o repositório.
+2. Copie `.env.example` para `.env` e preencha as variáveis.
+3. Instale dependências com `npm install`.
+4. Execute `npm run migrate` para criar/atualizar o schema PostgreSQL.
+5. Execute `npm run register` para registrar os 22 comandos slash.
+6. Inicie com `npm start`.
+
+Variáveis obrigatórias para o bot: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `OWNER_DISCORD_ID` e `DATABASE_URL`. Para pagamentos, configure também `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` e `PUBLIC_BASE_URL` HTTPS. Configure no painel Mercado Pago o webhook `/webhooks/mercadopago`.
+
+## Funcionalidades incluídas
+
+- 22 comandos slash para licença, proprietário, loja, produtos, estoque, pedidos, relatórios, suporte e configuração.
+- Licenças globais por usuário Discord; keys guardadas em hash; geração de keys de 1 minuto, 1 dia, 30 dias ou permanentes; revogação pelo proprietário.
+- Catálogo com variantes, preço e estoque; reserva ao criar pedido e devolução do estoque ao cancelar/expirar.
+- Checkout Mercado Pago PIX e cartão, validação HMAC do webhook, consulta do pagamento na API do provedor e conferência de valor/moeda antes de confirmar.
+- Tickets privados com permissões do criador e equipe.
+- Sugestão textual de organização da loja usando Gemini.
+- Endpoint `GET /health`.
+
+## Limites conhecidos — leia antes de vender
+
+- Não há fluxo de estorno/reembolso automático.
+- A IA gera uma sugestão textual; ela não aplica configurações no servidor.
+- A entrega automática é enviada por DM após confirmação; se o comprador bloquear DMs, será necessário atendimento manual.
+- Ainda não há painel web externo, editor completo de produto nem homologação automatizada contra contas reais de Discord/Mercado Pago.
+- Testes de CI verificam sintaxe e funções unitárias; não substituem testes de integração, sandbox e homologação com suas credenciais.
+
+## Segurança
+
+Nunca compartilhe ou comite tokens. Use credenciais de teste do Mercado Pago antes de pagamentos reais. Restrinja o acesso às variáveis de ambiente e ao banco. O proprietário é definido exclusivamente por `OWNER_DISCORD_ID`.
